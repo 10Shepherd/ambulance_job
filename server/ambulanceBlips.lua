@@ -4,10 +4,15 @@ local function getVehicleCategory(ped)
     local veh = GetVehiclePedIsIn(ped, false)
     if veh == 0 then return "foot" end
 
-    local class = GetVehicleClass(veh)
-    if class == 8 then return "bike" end   -- motorcycles
-    if class == 15 then return "heli" end  -- helicopters
-    return "car"                           -- catch-all for every other vehicle class
+    -- GetVehicleClass is a CLIENT native and does not exist in the server runtime, so
+    -- this used to error and kill the whole blip thread the first time any on-duty
+    -- medic got into a vehicle. GetVehicleType (0xA273060E) is the server-side
+    -- equivalent: it returns a string rather than a class number, and nil for anything
+    -- that is not a vehicle.
+    local vehType = GetVehicleType(veh)
+    if vehType == "bike" then return "bike" end   -- motorcycles and bicycles
+    if vehType == "heli" then return "heli" end   -- helicopters
+    return "car"                                  -- catch-all for everything else
 end
 
 -- on-duty EMS and anyone with a shareWithStates key

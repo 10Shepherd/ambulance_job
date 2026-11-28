@@ -106,41 +106,63 @@ return {
         severity = 0.1,
         injury = locale("weapon_injury_light_impact")
     },
-    [`WEAPON_FIREAXE`] = {
-        fracture = true,
+
+    -- Improvised prison weapons, from resources/[weapons]/bzzz_prison_weapons. Sharpened
+    -- everyday objects, so shallow puncture wounds that bleed rather than heavy trauma;
+    -- the two lengths of wood are blunt instead.
+    [`bzzz_weapon_shank_a`] = {
         bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_heavy_impact")
+        severity = 1.4,
+        injury = locale("weapon_injury_stabbing")
     },
-    [`WEAPON_PIPE`] = {
-        fracture = true,
-        severity = 1.5,
-        injury = locale("weapon_injury_heavy_impact")
-    },
-    [`WEAPON_PICKAXE`] = {
-        fracture = true,
+    [`bzzz_weapon_shank_b`] = {
         bleeding = true,
-        severity = 2.3,
-        injury = locale("weapon_injury_heavy_impact")
+        severity = 1.3,
+        injury = locale("weapon_injury_stabbing")
     },
-    [`WEAPON_SHOVEL`] = {
-        fracture = true,
-        severity = 1.8,
-        injury = locale("weapon_injury_heavy_impact")
+    [`bzzz_weapon_shank_c`] = {
+        bleeding = true,
+        severity = 1.4,
+        injury = locale("weapon_injury_stabbing")
     },
-    [`WEAPON_SLEDGEHAMMER`] = {
-        fracture = true,
-        severity = 2.8,
-        injury = locale("weapon_injury_heavy_impact")
+    [`bzzz_weapon_shank_d`] = {
+        bleeding = true,
+        severity = 1.1,
+        injury = locale("weapon_injury_stabbing")
     },
-    [`WEAPON_STATGEAR`] = {
+    [`bzzz_weapon_shank_e`] = {
         bleeding = true,
         severity = 1.0,
         injury = locale("weapon_injury_stabbing")
     },
-    [`WEAPON_WOODENBAT`] = {
+    [`bzzz_weapon_butknife_a`] = {
+        bleeding = true,
+        severity = 1.1,
+        injury = locale("weapon_injury_stabbing")
+    },
+    [`bzzz_weapon_scissors_a`] = {
+        bleeding = true,
+        severity = 1.2,
+        injury = locale("weapon_injury_stabbing")
+    },
+    [`bzzz_weapon_comb_a`] = {
+        bleeding = true,
+        severity = 0.7,
+        injury = locale("weapon_injury_stabbing")
+    },
+    [`bzzz_weapon_toothbrush_a`] = {
+        bleeding = true,
+        severity = 0.8,
+        injury = locale("weapon_injury_stabbing")
+    },
+    [`bzzz_weapon_wood_a`] = {
         fracture = true,
-        severity = 2.5,
+        severity = 1.5,
+        injury = locale("weapon_injury_heavy_impact")
+    },
+    [`bzzz_weapon_wood_b`] = {
+        fracture = true,
+        severity = 1.7,
         injury = locale("weapon_injury_heavy_impact")
     },
 
@@ -249,67 +271,6 @@ return {
         severity = 0.8,
         injury = locale("weapon_injury_small_caliber")
     },
-    [`WEAPON_X17`] = {
-        severity = 1.2,
-        injury = locale("weapon_injury_electric_shock")
-    },
-    -- add-on pistols
-    [`WEAPON_GLOCK17`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_GLOCK19`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_M9A3`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_MP`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_P226R`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_SAFETYPISTOL`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_P320C`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_P99`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_FN509`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    [`WEAPON_MODEL659`] = {
-        bleeding = true,
-        severity = 1.0,
-        injury = locale("weapon_injury_small_caliber")
-    },
-    -- Taurus TX22, .22 LR
-    [`WEAPON_TX22`] = {
-        bleeding = true,
-        severity = 0.6,
-        injury = locale("weapon_injury_small_caliber")
-    },
 
     -- Submachine guns
     [`WEAPON_MICROSMG`] = {
@@ -358,26 +319,11 @@ return {
     },
 
     -- shotguns
-    -- Non-lethal: no bleeding, blunt trauma instead.
-    [`WEAPON_BEANBAG`] = {
+    -- Add-on: Shrewsbury Riot Shotgun, rubber buckshot, so less-lethal blunt trauma.
+    [`WEAPON_RIOTSHOTGUN`] = {
         fracture = true,
         severity = 1.5,
         injury = locale("weapon_injury_heavy_impact")
-    },
-    [`WEAPON_590`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_shotgun")
-    },
-    [`WEAPON_BENELLI`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_shotgun")
-    },
-    [`WEAPON_SUPERNOVA`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_shotgun")
     },
     [`WEAPON_PUMPSHOTGUN`] = {
         bleeding = true,
@@ -501,58 +447,6 @@ return {
         severity = 2.5,
         injury = locale("weapon_injury_high_caliber")
     },
-    -- add-on rifles
-    [`WEAPON_PM4`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_R9`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_AR15RIS2`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_AR15RIS3`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_M27`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_M16A1`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_M4`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_M4A1`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_HK416B`] = {
-        bleeding = true,
-        severity = 2.5,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    -- SCAR-H, 7.62x51
-    [`WEAPON_SCARH`] = {
-        bleeding = true,
-        severity = 2.8,
-        injury = locale("weapon_injury_high_caliber")
-    },
 
     -- Light machine guns
     [`WEAPON_MG`] = {
@@ -603,21 +497,6 @@ return {
         injury = locale("weapon_injury_high_caliber")
     },
     [`WEAPON_PRECISIONRIFLE`] = {
-        bleeding = true,
-        severity = 2.8,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_TACTICALSNIPER`] = {
-        bleeding = true,
-        severity = 2.8,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_TACTICALSNIPER_FDE`] = {
-        bleeding = true,
-        severity = 2.8,
-        injury = locale("weapon_injury_high_caliber")
-    },
-    [`WEAPON_TACTICALSNIPER_TANODIZED`] = {
         bleeding = true,
         severity = 2.8,
         injury = locale("weapon_injury_high_caliber")
@@ -678,24 +557,14 @@ return {
         severity = 6.0,
         injury = locale("weapon_injury_explosion_burns")
     },
-    [`WEAPON_GL06`] = {
-        fracture = true,
-        bleeding = true,
-        severity = 5.0,
-        injury = locale("weapon_injury_explosion_burns")
-    },
     [`WEAPON_FIREWORK`] = {
         fracture = true,
         bleeding = true,
         severity = 3.0,
         injury = locale("weapon_injury_explosion_burns")
     },
-    -- Non-lethal: snow/pepperball launchers, no bleeding or fractures.
+    -- Non-lethal: the snowball launcher is blunt impact only, no bleeding or fractures.
     [`WEAPON_SNOWLAUNCHER`] = {
-        severity = 0.5,
-        injury = locale("weapon_injury_light_impact")
-    },
-    [`WEAPON_PEPPERBALL`] = {
         severity = 0.5,
         injury = locale("weapon_injury_light_impact")
     },

@@ -9,7 +9,7 @@ This file was written from a file-by-file comparison against:
 | ------------ | --------- | ----------- |
 | ND_Ambulance | `889b9db` | 2026-03-10  |
 
-Last updated: 2026-11-15
+Last updated: 2026-11-29
 
 ## Summary
 
@@ -106,7 +106,32 @@ Last updated: 2026-11-15
 
 - The lb-tablet dispatch is kept. Otherwise the server event
   `ambulance_job:distressSignal` (src, location, coords) fires for a
-  dispatch resource to pick up.
+  dispatch resource to pick up. On this server `ps-dispatch` listens for it
+  and puts the call on the dispatch board. Every one of them goes to police
+  as well as EMS: `civdown` for a civilian, `officerdown` or `emsdown` when
+  the player who pressed G is on duty.
+
+### Crash injuries
+
+- Crash injuries are **shared** with `riven-impact-dynamics`: riven does the
+  trauma effects of a collision (health loss, daze, knockout, ejection,
+  concussion) and this resource records the treatable side of the same crash,
+  so EMS can splint a fracture and bandage a bleed afterwards.
+- The two only clashed over the limp, and both use the same `move_m@injured`
+  clipset. riven's ran on a fixed 90-second timer and its
+  `ResetPedMovementClipset` cancelled the injury limp here while the player
+  was still hurt, so riven's is switched off
+  (`Config.Occupant.LimpInjury = 999` in `riven_impact_config.lua`) and the
+  limp is driven by the recorded injuries — it lasts until they are treated.
+- `ignoreVehicleCrashInjuries` in `data/config.lua` (now `false`) still exists
+  as the escape hatch: set it to `true` and the three vehicle damage types
+  (`WEAPON_RAMMED_BY_CAR`, `WEAPON_RUN_OVER_BY_CAR`, `WEAPON_HELI_CRASH`) are
+  ignored here while the player is inside a vehicle, making riven the only
+  crash system. They are only ever ignored while *in* a vehicle: the same
+  hashes fire when a car hits someone on foot and riven never touches
+  pedestrians, so being run over always injures you here.
+- Either way a crash still knocks you down and still kills you — only the limb
+  injury bookkeeping is affected.
 
 ### Death and revive in standalone mode
 
@@ -130,10 +155,45 @@ Last updated: 2026-11-15
   only to on-duty medics and to holders of the state bag keys in
   `shareWithStates` (on-duty police by default).
 - **`/revive` command**, with its allowed groups set in `data/config.lua`.
-- **Add-on weapons** in `data/weapons.lua` (about 230 lines of injury data).
+- **Add-on weapons** in `data/weapons.lua`: the riot shotgun and the
+  improvised prison weapons from `resources/[weapons]`, plus the base-game
+  weapons upstream left out.
 - **Optional `hud` integration** for an on-duty counter.
 
 ## Fixes and hardening
+
+- **Only heavy single hits were recorded.** `updateBodyDamage` opened with a gate
+  on *standing* health, run through a scaling curve, that returned unless the
+  player was already below roughly 87% of their maximum. A punch, a single
+  pistol round and most melee swings all leave you above that, and health
+  regenerates between hits so they never added up to it either, which left a
+  car crash as about the only thing that took enough health in one hit to get
+  through -- so vehicle injuries were the only ones EMS ever saw. The gate is a
+  share of maximum health lost now, `minHealthLossForInjury` in
+  `data/config.lua`, and it ships at 0 so every hit from a weapon in
+  `data/weapons.lua` is recorded. `getPedHealthPercentage`, which existed only
+  to feed that gate, is gone.
+- **Damage with no bone threw an error.** `data/bones.lua` maps GTA's "no bone"
+  index 0 to `"NONE"`, `data/bone_settings.lua` has no part by that name, and
+  `updateBodyDamage` indexed the result without checking it, so the nil index
+  threw out of the `gameEventTriggered` handler and took the death detection
+  after it down too. Those hits are whole-body -- explosions, fire, drowning,
+  exhaustion -- and are recorded on the torso now.
+- **Blunt trauma was never recorded.** 22 entries in `data/weapons.lua`
+  (`WEAPON_UNARMED`, `WEAPON_NIGHTSTICK`, `WEAPON_KNUCKLE`,
+  `WEAPON_FLASHLIGHT`, `WEAPON_STUNROD`, ...) carry a `severity` and an
+  `injury` label but none of the four damage types, and `updateBodyDamage`
+  only added severity inside its per-type loop. Those weapons therefore added
+  nothing: the bone stayed at `severity = 0`, `getInjuredBoneData`'s
+  `severity <= 0` filter dropped it, and a player beaten to death showed no
+  injuries at all. Severity is now recorded for them too.
+- The limp is driven by *treatable* severity rather than the total, so the
+  blunt trauma above shows in the injury list without limping a player
+  indefinitely — no item in `server/treatment.lua` clears a bruise, so a limp
+  from one could never have been treated away.
+- `getBodypartDamage` returns `nil` instead of an empty table when a body part
+  has no typed damage, so `ox_lib` is not handed a scroll option with nothing
+  in it.
 
 Problems present in the original code, fixed here:
 

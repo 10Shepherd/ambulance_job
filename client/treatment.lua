@@ -31,6 +31,12 @@ local function getBodypartDamage(part)
             values[#values+1] = ("%s: %s"):format(damageStrings[i], text)
         end
     end
+
+    -- Blunt trauma has no typed damage to list. An empty table would give ox_lib a
+    -- scroll option with nothing in it to scroll through, so leave `values` unset and
+    -- let the row render as a plain label instead.
+    if #values == 0 then return nil end
+
     return values
 end
 

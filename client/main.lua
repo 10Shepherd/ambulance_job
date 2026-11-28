@@ -5,6 +5,7 @@ local data_bones = require("data.bones")
 local data_knockout = require("data.knockout")
 local data_death = require("data.death")
 local data_walks = require("data.walks")
+local data_config = require("data.config")
 
 local respawnKeybindLetter = ""
 local randomDeathAnim = nil
@@ -108,6 +109,13 @@ local function getNearestRespawnPoint()
     return nearestCoords
 end
 
+--- Severity that EMS can actually do something about. For a typed injury this is the
+--- same number as info.severity; blunt trauma (see updateBodyDamage) is excluded
+--- because no item clears it, so limping on it would limp the player until they died.
+local function getTreatableSeverity(info)
+    return (info.fracture or 0) + (info.burn or 0) + (info.bleeding or 0) + (info.suffocating or 0)
+end
+
 -- injured walking style set depending on body part injury.
 local function hurtWalk()
     local movement = GetPedMovementClipset(cache.ped)
@@ -118,7 +126,7 @@ local function hurtWalk()
     Wait(500)
 
     for _, info in pairs(bodyBonesDamage) do
-        if info.causeLimp and info.severity > 1.0 then
+        if info.causeLimp and getTreatableSeverity(info) > 1.0 then
             lib.requestAnimSet("move_m@injured")
             SetPedMovementClipset(cache.ped, "move_m@injured", 1)
             SetPlayerSprint(cache.playerId, false)
@@ -350,23 +358,6 @@ local function setPlayerKnockedOut()
     end)
 end
 
-local function getPedHealthPercentage(ped)
-    local health = GetEntityHealth(ped)
-    local maxHealth = GetEntityMaxHealth(ped)
-    if health > maxHealth then
-        health = maxHealth
-    elseif health < 0 then
-        health = 0
-    end
-    
-    local total = (health/maxHealth)*100
-    local scalingFactor = (health/maxHealth)+((100-total)/60)
-    if scalingFactor < 0 then
-        scalingFactor = -scalingFactor
-    end
-    return (health / (maxHealth*scalingFactor))*100
-end
-
 local function revive()
     deathState = nil
     lastDeadFound = nil
@@ -496,7 +487,9 @@ function getLastDamagingWeapon(ped)
         for weapon, info in pairs(data_weapons) do
             if HasPedBeenDamagedByWeapon(ped, weapon, i) then
                 ClearEntityLastDamageEntity(ped)
-                return info
+                -- the hash is returned too so callers can tell a vehicle collision
+                -- apart from a gunshot (see client/modules/death.lua)
+                return info, weapon
             end
         end
     end
@@ -507,24 +500,61 @@ function getBodyDamage()
 end
 
 function updateBodyDamage(bone, damageWeapon)
-    local health = getPedHealthPercentage(cache.ped)
-    if health > 80 then return end
-
     local boneName = data_bones[bone]
     if not boneName or not damageWeapon then return end
 
-    local boneInfo = bodyBonesDamage[boneName]
+    -- Light hits used to be thrown away here by a gate on standing health: anything that
+    -- left the player above about 87% of max recorded nothing at all, so a punch, a single
+    -- pistol round and most melee swings never became injuries, and because health
+    -- regenerates between hits they never added up to the gate either. Only a crash took
+    -- enough health in one hit to get through, which is why vehicle injuries were the only
+    -- ones EMS ever saw. The gate is a share of max health lost now and
+    -- data/config.lua leaves it at 0, so every hit from a weapon in data/weapons.lua is
+    -- recorded.
+    local minLoss = data_config.minHealthLossForInjury or 0
+    if minLoss > 0 then
+        local ped = cache.ped
+        local maxHealth = GetEntityMaxHealth(ped)
+        local lost = maxHealth > 0 and ((maxHealth - GetEntityHealth(ped)) / maxHealth) * 100 or 0
+
+        if lost < minLoss then return end
+    end
+
+    -- data/bones.lua maps GTA's "no bone" index 0 to "NONE" and data/bone_settings.lua
+    -- has no part by that name, so this used to index a nil table and throw. The error
+    -- came out of the gameEventTriggered handler in client/modules/death.lua, which
+    -- aborted it along with the death detection that runs after it. Damage GTA reports
+    -- without a bone is whole-body anyway -- explosions, fire, drowning, exhaustion --
+    -- so record it on the torso instead of losing it. Replace the fallback with a
+    -- `return` if those should go unrecorded.
+    local boneInfo = bodyBonesDamage[boneName] or bodyBonesDamage.UPPER_BODY
+    if not boneInfo then return end
+
     local updateDamageOn = {"fracture", "burn", "bleeding", "suffocating"}
+    local typedDamage = false
 
     for i=1, #updateDamageOn do
         local item = updateDamageOn[i]
         if damageWeapon[item] then
+            typedDamage = true
             if not boneInfo[item] then
                 boneInfo[item] = 0
             end
             boneInfo[item] += damageWeapon.severity
             boneInfo.severity += damageWeapon.severity
         end
+    end
+
+    -- Blunt trauma. 22 entries in data/weapons.lua -- fists, nightstick, knuckles,
+    -- flashlight, stun rod and the rest -- carry a severity and an injury label but
+    -- none of the four damage types above, so this loop added nothing whatsoever: the
+    -- bone stayed at severity 0, getInjuredBoneData's `severity <= 0` filter dropped
+    -- it, and someone beaten to death showed up with no injuries at all. Record the
+    -- severity so the injury exists and EMS can see it. Nothing in the item list
+    -- treats a bruise, so it stays informational and deliberately does not drive the
+    -- limp -- see getTreatableSeverity above.
+    if not typedDamage then
+        boneInfo.severity += damageWeapon.severity
     end
     
     if not boneInfo.injury then

@@ -194,9 +194,9 @@ exports.ox_target:addGlobalPlayer({
                 })
             end
 
-            if not lib.progressCircle({
+            if not lib.progressBar({
                 duration = 3000,
-                position = "bottom",
+                label = "Delivering shock...",
                 useWhileDead = false,
                 disable = { car = true }
             }) then return end
