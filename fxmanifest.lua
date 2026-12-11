@@ -31,7 +31,16 @@ shared_scripts {
 }
 
 client_scripts {
-    "client/**"
+    -- NOT "client/**". ** is recursive, so that also loaded client/modules/death.lua and
+    -- client/modules/peds.lua as ordinary client scripts -- and both are additionally
+    -- lib.load()ed (death.lua from Bridge.getDeathModule at the bottom of client/main.lua,
+    -- peds.lua from bridge/framework/standalone/client.lua), which is why they are listed
+    -- under files{} above. lib.load does not cache, so each ran twice: two
+    -- gameEventTriggered handlers recorded every hit as two injuries at double severity,
+    -- two copies of the ambulance_job:revivePlayer handler resurrected the ped twice, and
+    -- the per-file alreadyEliminated guard could not stop a double death event because
+    -- each copy had its own.
+    "client/*.lua"
 }
 
 server_scripts {

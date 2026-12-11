@@ -18,6 +18,17 @@ local bleeding = 0
 local bodyBonesDamage = lib.table.deepclone(data_bone_settings)
 local oldMovement = nil
 local lastDeadFound = nil
+local selfDamageUntil = 0
+
+--- Damage this resource applies to its own player: bleeding out, and the slow bleed
+--- while knocked down. See updateBodyDamage for why it has to be marked.
+--- The window is wide enough for the damage event to land (it fires within a frame or
+--- two) and narrow enough that a real hit taken in the same instant is rarely lost --
+--- 200ms out of the 3s bleed tick. Shorten it if a hit ever goes unrecorded.
+local function applySelfDamage(ped, amount)
+    selfDamageUntil = GetGameTimer() + 200
+    ApplyDamageToPed(ped, amount)
+end
 
 function BlockActions(status, ignoreInv, ignoreTarget)
     LocalPlayer.state.blockHandsUp = status
@@ -268,7 +279,7 @@ local function setDead(ped, dict, clip, newDeathState)
                     lastCheckTime = time
 
                     if bleeding and bleeding > 0 then
-                        ApplyDamageToPed(ped, data_death.damage)
+                        applySelfDamage(ped, data_death.damage)
                     end
 
                     DoScreenFadeOut(500)
@@ -283,7 +294,10 @@ local function setDead(ped, dict, clip, newDeathState)
             SetBlockingOfNonTemporaryEvents(ped, true)
             SetPedCanRagdollFromPlayerImpact(ped, false)
 
-            Wait(0)
+            -- was Wait(0). Nothing above needs a frame's resolution: the flags persist
+            -- once set, the animation is only re-tasked when IsEntityPlayingAnim says it
+            -- stopped, and both timers tick in whole seconds.
+            Wait(100)
         end
     end)
 end
@@ -442,29 +456,45 @@ CreateThread(function()
         position = "top-center"
     }
 
+    -- Fractional damage carried over between ticks. ApplyDamageToPed only takes whole
+    -- numbers, and the damage this tick used to be math.floor(bleeding/2), which threw
+    -- the remainder away every time instead of saving it. Almost every single wound in
+    -- data/weapons.lua is under 2.0 severity -- a pistol round is 1.0, a knife 1.5, a
+    -- bottle 0.4 -- so one wound floored to exactly 0 damage, no notification and no
+    -- bleed out, on every tick forever: bleeding had no effect on health at all unless
+    -- the player took two or more serious hits. Keeping the remainder means a 1.0 bleed
+    -- costs 1 HP every other tick rather than nothing.
+    local damageCarry = 0.0
+
     while true do
         Wait(3000)
         local ped = cache.ped
-        local bleed = math.floor(bleeding/2)
-        
-        if bleeding <= 0 then goto skip end
 
-        if bleed > 0 and (GetEntityHealth(ped)-100) > bleed and not deathState then
-            ApplyDamageToPed(ped, bleed)
-            notifyInfo.title = locale("you_are_bleeding")
-            Bridge.notify(notifyInfo)
-        elseif bleed > 0 and not deathState then
-            bleedOutTimer = GetCloudTimeAsInt()
-            setDeathState("knocked")
-            notifyInfo.title = locale("you_need_help")
-            Bridge.notify(notifyInfo)
-        elseif bleed > 0 and deathState == "knocked" and bleedOutTimer and GetCloudTimeAsInt()-bleedOutTimer > 120 then
-            setDeathState("eliminated")
-            notifyInfo.title = locale("you_bled_out")
-            Bridge.notify(notifyInfo)
+        if bleeding <= 0 then
+            damageCarry = 0.0
+        else
+            damageCarry += bleeding * (data_death.bleedDamage or 0.5)
+            local bleed = math.floor(damageCarry)
+            damageCarry -= bleed
+
+            if bleed > 0 and (GetEntityHealth(ped)-100) > bleed and not deathState then
+                applySelfDamage(ped, bleed)
+                notifyInfo.title = locale("you_are_bleeding")
+                Bridge.notify(notifyInfo)
+            elseif bleed > 0 and not deathState then
+                bleedOutTimer = GetCloudTimeAsInt()
+                setDeathState("knocked")
+                notifyInfo.title = locale("you_need_help")
+                Bridge.notify(notifyInfo)
+            -- no longer gated on bleed > 0: whether this particular tick happened to round
+            -- up to a whole point of damage has nothing to do with whether the bleed out
+            -- timer has run down.
+            elseif deathState == "knocked" and bleedOutTimer and GetCloudTimeAsInt()-bleedOutTimer > (data_death.bleedOutTime or 120) then
+                setDeathState("eliminated")
+                notifyInfo.title = locale("you_bled_out")
+                Bridge.notify(notifyInfo)
+            end
         end
-
-        ::skip::
 
 
         local isPedDead = IsPedFatallyInjured(ped) or IsEntityDead(ped) or IsPlayerDead(cache.playerId)
@@ -483,6 +513,25 @@ CreateThread(function()
 end)
 
 function getLastDamagingWeapon(ped)
+    -- GetPedCauseOfDeath names the weapon outright, so the scan below is a fallback
+    -- now. That scan is a HasPedBeenDamagedByWeapon for every entry in data.weapons
+    -- times three damage types -- a few hundred natives in one frame, on death -- and
+    -- it returns whichever matching entry a pairs() walk reaches first, which is not
+    -- necessarily the one that did the damage.
+    local cause = GetPedCauseOfDeath(ped)
+
+    -- data.weapons is keyed by the unsigned hash the `WEAPON_x` literals produce, and a
+    -- native can hand a hash above 2^31 back as a negative number, so it is normalised
+    -- before being used as a key
+    if cause and cause < 0 then cause = cause + 0x100000000 end
+
+    local causeInfo = cause and cause ~= 0 and data_weapons[cause]
+
+    if causeInfo then
+        ClearEntityLastDamageEntity(ped)
+        return causeInfo, cause
+    end
+
     for i=0, 2 do
         for weapon, info in pairs(data_weapons) do
             if HasPedBeenDamagedByWeapon(ped, weapon, i) then
@@ -502,6 +551,10 @@ end
 function updateBodyDamage(bone, damageWeapon)
     local boneName = data_bones[bone]
     if not boneName or not damageWeapon then return end
+
+    -- our own bleed damage echoing back through CEventNetworkEntityDamage, carrying the
+    -- sticky weapon and bone of the wound that caused it. See applySelfDamage.
+    if GetGameTimer() < selfDamageUntil then return end
 
     -- Light hits used to be thrown away here by a gate on standing health: anything that
     -- left the player above about 87% of max recorded nothing at all, so a punch, a single

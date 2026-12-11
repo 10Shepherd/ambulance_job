@@ -128,5 +128,21 @@
     "ui_eliminated": "Du är död",
     "ui_respawn_timer": "Du är död\nÅteruppståndelse möjlig om %s sekunder",
     "ui_respawn_available": "Tryck på %s för att återuppstå",
-    "ui_send_signal": "Du är skadad\nVäntar på hjälp"
+    "ui_send_signal": "Du är skadad\nVäntar på hjälp",
+    "defib_already_have": "Du har redan en defibrillator",
+    "defib_too_far": "Du är för långt från defibrillatorn",
+    "medbag_already_have": "Du har redan en traumaväska",
+    "medbag_too_far": "Du är för långt från traumaväskan",
+    "amb_cannot_deploy_in_vehicle": "Du kan inte ta fram en bår inifrån ett fordon",
+    "amb_get_stretcher": "Ta fram bår",
+    "amb_store_stretcher": "Lägg tillbaka båren",
+    "toggle_duty": "Växla tjänst",
+    "cant_do_this": "Du kan inte göra det här just nu",
+    "no_perms_duty": "Du har inte behörighet att gå i tjänst",
+    "on_police_duty": "Du är i tjänst som polis. Gå av tjänst där först",
+    "now_on_duty": "Du är nu i tjänst",
+    "now_off_duty": "Du är nu av tjänst",
+    "callsign_set": "Anropssignal satt till ”%s”.",
+    "callsign_cleared": "Anropssignal rensad.",
+    "callsign_too_long": "Anropssignalen får vara högst 24 tecken."
 }

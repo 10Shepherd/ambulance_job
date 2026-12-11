@@ -6,7 +6,7 @@ local oldMovement = nil
 local function isObjectStretcher(hash)
     for i=1, #stretcherModels do
         local stretcher = stretcherModels[i]
-        if GetHashKey(stretcher) == hash or GetHashKey("lower"..stretcher) == hash then
+        if GetHashKey(stretcher) == hash or GetHashKey("lowered"..stretcher) == hash then
             return true
         end
     end
@@ -317,13 +317,26 @@ ox_target:addModel(getTargetAmbulanceModels(), {
     }
 })
 
+--- Waits for a net id to stream in, for up to five seconds.
+---
+--- GetGameTimer rather than GetCloudTimeAsInt: cloud time only moves in whole seconds,
+--- so "five seconds" was really anything from four to five, and the entity handle was
+--- read ONCE before the second loop -- a handle taken before the net id resolved is 0
+--- and stays 0 however long the loop waits on it, which is the whole reason the first
+--- loop is there. It is re-read each pass now, and the waits are 50ms instead of every
+--- frame.
 local function getEntityFromNetId(netId)
-    local time = GetCloudTimeAsInt()
-    while not NetworkDoesNetworkIdExist(netId) and GetCloudTimeAsInt()-time < 5 do Wait(0) end
+    local giveUpAt = GetGameTimer() + 5000
 
-    time = GetCloudTimeAsInt()
+    while not NetworkDoesNetworkIdExist(netId) and GetGameTimer() < giveUpAt do Wait(50) end
+
     local entity = NetworkGetEntityFromNetworkId(netId)
-    while not DoesEntityExist(entity) and GetCloudTimeAsInt()-time < 5 do Wait(0) end
+
+    while not DoesEntityExist(entity) and GetGameTimer() < giveUpAt do
+        Wait(50)
+        entity = NetworkGetEntityFromNetworkId(netId)
+    end
+
     return entity
 end
 
@@ -332,9 +345,14 @@ AddStateBagChangeHandler("hasStretcher", nil, function(bagName, key, value, rese
     
     local veh = GetEntityFromStateBagName(bagName)
     local stretcher = getEntityFromNetId(value)
-    if not DoesEntityExist(veh) and not DoesEntityExist(stretcher) or NetworkGetEntityOwner(veh) ~= cache.playerId then return end
+    if not DoesEntityExist(veh) or not DoesEntityExist(stretcher) or NetworkGetEntityOwner(veh) ~= cache.playerId then return end
 
+    -- Bounded: control of an entity whose owner never hands it over (or that is
+    -- deleted while this waits) used to leave this loop asking forever, and the
+    -- statebag handler it runs in never returned.
+    local controlUntil = GetGameTimer() + 5000
     while not NetworkHasControlOfEntity(stretcher) do
+        if GetGameTimer() > controlUntil or not DoesEntityExist(stretcher) then return end
         NetworkRequestControlOfEntity(stretcher)
         Wait(100)
     end

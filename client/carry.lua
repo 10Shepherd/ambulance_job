@@ -45,7 +45,11 @@ local function startCarry(dict, anim, flag, carryingState, carriedState, carryin
     end)
 end
 
-function carryNearbyPlayer()
+--- Picks up a nearby player.
+---@param targetedPed number? the ped that was actually aimed at, when this came from
+--- the ox_target option. Without one the closest player within 3m is used, which is
+--- what /carry wants.
+function carryNearbyPlayer(targetedPed)
     local playerState = Player(cache.serverId).state
     if playerState.ambulanceCarry == true or playerState.onStretcher or playerState.handsUp or playerState.isCuffed then
         return
@@ -53,8 +57,20 @@ function carryNearbyPlayer()
         return cancelCarry(cache.ped, playerState)
     end
 
-    local coords = GetEntityCoords(cache.ped)
-    local targetPlayer = lib.getClosestPlayer(coords, 3.0, false)
+    local targetPlayer
+
+    if targetedPed and DoesEntityExist(targetedPed) then
+        -- The ox_target option used to throw away the entity it was given and re-run
+        -- the closest-player search below, so aiming at one of two casualties lying
+        -- together could pick up the other one.
+        targetPlayer = NetworkGetPlayerIndexFromPed(targetedPed)
+
+        if not targetPlayer or targetPlayer == -1 or GetPlayerPed(targetPlayer) ~= targetedPed then return end
+    else
+        local coords = GetEntityCoords(cache.ped)
+        targetPlayer = lib.getClosestPlayer(coords, 3.0, false)
+    end
+
     if not targetPlayer then return end
 
     local targetSrc = GetPlayerServerId(targetPlayer)
@@ -118,10 +134,24 @@ exports.ox_target:addGlobalPlayer({
             return Player(serverId).state.isDead
         end,
         onSelect = function(data)
-            carryNearbyPlayer()
+            carryNearbyPlayer(data and data.entity)
         end
     }
 })
+
+--- An NPC has no player statebag, and a ped whose player index does not resolve gives
+--- GetPlayerServerId(-1). isDead() falls back to IsPedFatallyInjured for those, which
+--- is what has always allowed a dead NPC passenger to be pulled out of a vehicle, so
+--- an empty table stands in for the statebag rather than indexing Player(-1).
+local EMPTY_STATE = {}
+
+local function stateForPed(ped)
+    local player = NetworkGetPlayerIndexFromPed(ped)
+    local serverId = player and player ~= -1 and GetPlayerServerId(player) or -1
+    if serverId == -1 then return EMPTY_STATE end
+
+    return Player(serverId).state
+end
 
 local function findMoreSeats(entity)
     if GetEntityType(entity) ~= 2 then return end
@@ -132,10 +162,10 @@ local function findMoreSeats(entity)
     for seat=4, seats do
         local ped = GetPedInVehicleSeat(entity, seat)
         if DoesEntityExist(ped) then
-            local player = NetworkGetPlayerIndexFromPed(ped)
-            local serverId = GetPlayerServerId(player)
-            local state = Player(serverId).state
-            return isDead(state, ped) and seat
+            -- Keeps looking rather than returning on the first occupied seat: a live
+            -- passenger in seat 4 used to end the search, which hid a casualty in any
+            -- seat past it from the "remove from vehicle" option completely.
+            if isDead(stateForPed(ped), ped) then return seat end
         end
     end
 end
@@ -144,10 +174,7 @@ local function canInteractRemoveFromVeh(entity, seat)
     local ped = GetPedInVehicleSeat(entity, seat)
     if not DoesEntityExist(ped) then return end
 
-    local player = NetworkGetPlayerIndexFromPed(ped)
-    local serverId = GetPlayerServerId(player)
-    local state = Player(serverId).state
-    return isDead(state, ped)
+    return isDead(stateForPed(ped), ped)
 end
 
 local function onSelectRemoveFromVeh(entity, seat)

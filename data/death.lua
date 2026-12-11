@@ -5,6 +5,18 @@ return {
     dropInventory = false, -- drop player items when respawn.
     damage = 1, -- amount of damage that will be taken every damageInterval when knocked down injured (Must be a whole number).
     damageInterval = 6, -- interavall in seconds player will take damage when knocked down injured.
+
+    -- Health lost every 3 seconds per point of untreated bleeding severity (severity is
+    -- per weapon in data/weapons.lua: 1.0 for a pistol round, 1.5 for a knife, 2.5 for a
+    -- rifle round or a shotgun). 0.5 is the rate the code already intended -- a 2.0 bleed
+    -- costs 1 HP every 3 seconds, so 20 HP a minute out of the 100 a standing player has.
+    -- Fractions are kept between ticks rather than floored away, so a single 1.0 bleed
+    -- costs 1 HP every 6 seconds instead of nothing. Raise to make bleeds deadlier.
+    bleedDamage = 0.5,
+
+    -- Seconds a bleeding player stays knocked down before they bleed out and need a
+    -- defib rather than a bandage.
+    bleedOutTime = 120,
     
     -- locations player will respawn if they get respawned at mourge.
     mourgeRespawn = {

@@ -44,6 +44,14 @@ lib.callback.register("ambulance_job:changeStretcher", function(source, netId, l
     local entity = getEntityFromNetId(netId)
     if not entity then return end
 
+    -- Every other handler in this file checks duty and distance; this one checked
+    -- neither, so any client could raise or lower any stretcher on the map -- which
+    -- deletes the prop and creates a replacement, patient and all.
+    if not Bridge.isOnDuty(source) then return end
+
+    local ped = GetPlayerPed(source)
+    if #(GetEntityCoords(ped)-GetEntityCoords(entity)) > 10 then return end
+
     local model = GetEntityModel(entity)
     local stretcher = isModelStretcher(model, lower)
     if not stretcher then return end
@@ -56,8 +64,13 @@ lib.callback.register("ambulance_job:changeStretcher", function(source, netId, l
     SetEntityHeading(prop, heading)
     DeleteEntity(entity)
     
-    local time = os.time()
-    while not DoesEntityExist(prop) and os.time()-time < 5 do Wait(0) end
+    -- Wait(50) against GetGameTimer, not Wait(0) against os.time(): this ran on the
+    -- SERVER tick, so it spun as fast as the server ticks for up to five seconds for
+    -- every player waiting on it, and os.time()'s one-second resolution made the
+    -- timeout anything between four and five seconds. CreateObject has normally
+    -- produced the entity by the first check.
+    local giveUpAt = GetGameTimer() + 5000
+    while not DoesEntityExist(prop) and GetGameTimer() < giveUpAt do Wait(50) end
 
     if attachedPlayer then
         local state = Entity(prop).state
@@ -70,6 +83,9 @@ end)
 RegisterNetEvent("ambulance_job:placePedOnStretcher", function(targetPlayer, stretcherNetId)
     local src = source
     if not Bridge.isOnDuty(src) then return end
+
+    targetPlayer = tonumber(targetPlayer)
+    if not targetPlayer or not DoesPlayerExist(targetPlayer) then return end
 
     local entity = getEntityFromNetId(stretcherNetId)
     if not entity then return end
@@ -132,8 +148,13 @@ RegisterNetEvent("ambulance_job:attachStretcher", function(ambulanceNetId)
     DeleteEntity(entity)
     playerState:set("movingStretcher", nil, true)
     
-    local time = os.time()
-    while not DoesEntityExist(prop) and os.time()-time < 5 do Wait(0) end
+    -- Wait(50) against GetGameTimer, not Wait(0) against os.time(): this ran on the
+    -- SERVER tick, so it spun as fast as the server ticks for up to five seconds for
+    -- every player waiting on it, and os.time()'s one-second resolution made the
+    -- timeout anything between four and five seconds. CreateObject has normally
+    -- produced the entity by the first check.
+    local giveUpAt = GetGameTimer() + 5000
+    while not DoesEntityExist(prop) and GetGameTimer() < giveUpAt do Wait(50) end
 
     if attachedPlayer then
         local state = Entity(prop).state
@@ -179,8 +200,13 @@ RegisterNetEvent("ambulance_job:detachStretcher", function(ambulanceNetId)
     DeleteEntity(entity)
     ambulanceState:set("hasStretcher", nil, true)
     
-    local time = os.time()
-    while not DoesEntityExist(prop) and os.time()-time < 5 do Wait(0) end
+    -- Wait(50) against GetGameTimer, not Wait(0) against os.time(): this ran on the
+    -- SERVER tick, so it spun as fast as the server ticks for up to five seconds for
+    -- every player waiting on it, and os.time()'s one-second resolution made the
+    -- timeout anything between four and five seconds. CreateObject has normally
+    -- produced the entity by the first check.
+    local giveUpAt = GetGameTimer() + 5000
+    while not DoesEntityExist(prop) and GetGameTimer() < giveUpAt do Wait(50) end
     
     playerState:set("movingStretcher", NetworkGetNetworkIdFromEntity(prop), true)
 
@@ -203,8 +229,10 @@ RegisterNetEvent("ambulance_job:getStretcher", function(ambulanceNetId)
     local ambulanceCoords = GetEntityCoords(ambulance)
     if #(pedCoords-ambulanceCoords) > 5 then return end
 
-    local vehicle = GetVehiclePedIsIn(ped)
-    if vehicle and vehicle ~= 0 then
+    -- GetVehiclePedIsIn takes (ped, lastVehicle); the second argument was missing, so
+    -- it was being read as whatever happened to be on the stack
+    local vehicle = GetVehiclePedIsIn(ped, false)
+    if vehicle ~= 0 then
         return Bridge.notify(src, {
             title = locale("amb_cannot_deploy_in_vehicle"),
             type = "error"

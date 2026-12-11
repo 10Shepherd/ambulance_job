@@ -76,7 +76,7 @@ end
 RegisterNetEvent("ambulance_job:revivePlayer", function()
     if source == "" then return end
     local oldPed = cache.ped
-    local veh = GetVehiclePedIsIn(oldPed)
+    local veh = GetVehiclePedIsIn(oldPed, false)
     local seat = cache.seat
     local coords = GetEntityCoords(oldPed)
     local armor = GetPedArmour(oldPed)

@@ -8,7 +8,9 @@ own ACE permission groups, and medic actions require being clocked on duty.
 
 - **Duty system**: clock on/off at a duty ped (`ox_target`) or with
   `/emsduty`. Holding the ACE group only lets you clock on; medic actions
-  need you to actually be on duty, and are re-checked server-side.
+  need you to actually be on duty, and are re-checked server-side. EMS and
+  police duty are mutually exclusive: clocking on is refused while
+  `police_job` has you on duty as an officer, and vice versa.
 - **Injury system**: damage is tracked per body part (bleeding, fractures,
   burns, suffocation) depending on the weapon, with an injured walk and
   bleeding out over time.

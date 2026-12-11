@@ -1,7 +1,13 @@
 local damageStrings = {locale("fractures"), locale("burns"), locale("bleeding"), locale("suffocation")}
 local help = {locale("treatment_splint"), locale("treatment_burn_dressing"), locale("treatment_gauze_or_tourniquet"), locale("treatment_cpr")}
 local damageTypes = {"fracture", "burn", "bleeding", "suffocating"}
-local injuryTreatment = {"fracture", "burn", "bleeding", "suffocating"}
+
+-- What ambulance_job:useOnNearby is asked to apply, per damage type. There is no entry
+-- for suffocating because nothing in server/treatment.lua treats it -- it is cleared by
+-- performing CPR, in server/main.lua's startCpr -- so selecting that row used to fire an
+-- event the server silently dropped. false leaves the row informational; its description
+-- already reads "Treatment: cpr".
+local injuryTreatment = {"fracture", "burn", "bleeding", false}
 
 local function getDamageText(damage)
     if not damage then return end

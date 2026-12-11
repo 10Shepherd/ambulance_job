@@ -3,7 +3,7 @@ local data_death = require("data.death")
 local function isNearHospitalPed(coords)
     for i=1, #data_death.hospitalPeds do
         local location = data_death.hospitalPeds?[i]?.coords
-        if #(coords-location.xyz) < 5 then
+        if location and #(coords-location.xyz) < 5 then
             return true
         end
     end
@@ -58,11 +58,44 @@ RegisterNetEvent("ambulance_job:sendSignal", function(location, coords)
     TriggerEvent("ambulance_job:distressSignal", src, location, coords)
 end)
 
+-- [src] = os.time() the SERVER saw this player go down. isDead is published by the
+-- dying player's own client, but when it flips is something the server can see for
+-- itself, and that is what the respawn wait below is measured against.
+local diedAt = {}
+
+AddStateBagChangeHandler("isDead", nil, function(bagName, _, value)
+    local src = tonumber(bagName:match("^player:(%d+)$"))
+    if not src then return end
+
+    diedAt[src] = value and os.time() or nil
+end)
+
 RegisterNetEvent("ambulance_job:respawnPlayer", function()
     local src = source
     local state = Player(src).state
     local time = os.time()
-    if not state?.timeSinceDeath or time-state.timeSinceDeath < data_death.timer then return end
+
+    --[[
+      timeSinceDeath is set by the dying player's client (client/main.lua), and it used
+      to be the only thing standing between them and an instant respawn: claim a death
+      an hour ago and data_death.timer was already satisfied. The server's own record is
+      checked instead.
+
+      The statebag itself is untouched -- the respawn countdown and the defib window on
+      every client read it -- it is just no longer what the gate is tested against.
+
+      With no server-side record (the player was already down when this resource
+      started, say) it falls back to what they published, which is what used to happen
+      every single time.
+    ]]
+    local deathTime = diedAt[src]
+
+    if not deathTime then
+        if not state?.timeSinceDeath then return end
+        deathTime = state.timeSinceDeath
+    end
+
+    if time-deathTime < data_death.timer then return end
 
     Bridge.revivePlayer(src)
 end)
@@ -109,13 +142,6 @@ RegisterNetEvent("ambulance_job:treatSelf", function(pedIndex)
     })
 end)
 
-local playerPedIndex = {}
-
-RegisterNetEvent("ambulance_job:setPedIndex", function(pedIndex)
-    local src = source
-    playerPedIndex[src] = pedIndex
-end)
-
 RegisterNetEvent("ambulance_job:treatPatient", function(targetSrc, stretcherNetId, pedIndex)
     local src = source
     targetSrc = tonumber(targetSrc)
@@ -144,14 +170,22 @@ RegisterNetEvent("ambulance_job:treatPatient", function(targetSrc, stretcherNetI
     local targetCoords = GetEntityCoords(targetPed)
     local targetPlayer = Bridge.getPlayer(targetSrc)
 
+    if not player or not targetPlayer or not isNearHospitalPed(coords) or not isNearHospitalPed(targetCoords) then return end
+
+    -- Moved below the checks above, and narrowed to the stretcher this patient is
+    -- actually on. It used to run first and unconditionally, so any client could fire
+    -- treatPatient with any stretcher's net id and empty out somebody else's stretcher
+    -- from anywhere on the map -- the two hospital-proximity checks that would have
+    -- stopped it were on the lines after.
     if stretcherNetId then
         local entity = getEntityFromNetId(stretcherNetId)
         if not DoesEntityExist(entity) then return end
-        local state = Entity(entity).state
-        state:set("ambulanceStretcherPlayer", false, true)
-    end
 
-    if not player or not targetPlayer or not isNearHospitalPed(coords) or not isNearHospitalPed(targetCoords) then return end
+        local state = Entity(entity).state
+        if state.ambulanceStretcherPlayer == targetSrc then
+            state:set("ambulanceStretcherPlayer", false, true)
+        end
+    end
     
     Bridge.notify(src, {
         title = locale("ems_treated_success"),
@@ -225,7 +259,7 @@ end)
 -- stop the CPR of a player who leaves while performing it
 AddEventHandler("playerDropped", function()
     local src = source
-    playerPedIndex[src] = nil
+    diedAt[src] = nil
 
     local target = Player(src).state.performingCpr
     if not target or not DoesPlayerExist(target) then return end

@@ -9,7 +9,7 @@ This file was written from a file-by-file comparison against:
 | ------------ | --------- | ----------- |
 | ND_Ambulance | `889b9db` | 2026-03-10  |
 
-Last updated: 2026-11-29
+Last updated: 2026-12-05
 
 ## Summary
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-29
 | Framework              | ND_Core, QBX or ox_core         | None; standalone only                           |
 | Inventory              | ox_inventory items              | None                                            |
 | Who is EMS             | Job/group from the framework    | FXServer ACE groups, plus being clocked on duty |
-| Defibrillator, medbag  | Inventory items                 | Commands, on duty only                          |
+| Defibrillator, medbag  | Inventory items                 | Ambulance target options + commands, on duty    |
 | Stretcher              | Inventory item and `/stretcher` | Taken from and stored in the ambulance          |
 | Treatment              | Uses up gauze, splints, etc.    | No items; any on-duty medic                     |
 | Hospital bills         | Charged through the framework   | Free                                            |
@@ -31,6 +31,7 @@ Last updated: 2026-11-29
 - `bridge/framework/esx/`, `nd/`, `ox/`, `qb/`, `qbx/` (client and server; ESX and QBCore were already disabled upstream)
 - `data/jobs.lua` (framework job list)
 - `data/medbag.lua` (medbag stash contents)
+- `locales/sv.json` (English-only server)
 - `_INVENTORY/` (ox_inventory item definitions and images)
 
 **New files**
@@ -38,6 +39,7 @@ Last updated: 2026-11-29
 - `bridge/framework/standalone/client.lua`, `server.lua`
 - `client/duty.lua`, `server/duty.lua`, `data/dutyPeds.lua`
 - `client/callsigns.lua`, `server/callsigns.lua`
+- `client/gear.lua`, `data/gear.lua`
 - `client/ambulanceBlips.lua`, `server/ambulanceBlips.lua`,
   `data/ambulanceBlips.lua`
 - `data/config.lua`
@@ -70,6 +72,17 @@ Last updated: 2026-11-29
 
 ## Changed behaviour
 
+- **Police and EMS duty are mutually exclusive.** `group.management` is in
+  `policeGroups` and in `ambulanceGroups`, and `/policeduty` and `/emsduty`
+  were independent toggles, so one player could be an on-duty officer and an
+  on-duty medic at once -- which gave them two of everything that keys off
+  duty: two map blips, an ambiguous job type for `ps-dispatch`, a place in both
+  duty counts. Clocking on is now refused while the other job has you on duty,
+  with a message saying so, rather than quietly clocking you off it -- that
+  resource's own `setDuty` is what clears its blips, its `hud` entry and its
+  `dutyChanged` listeners. The check reads the other resource's player state
+  bag key, so it is a no-op when that resource is not running.
+
 ### Permissions
 
 - The framework job list in `data/jobs.lua` is replaced by ACE groups in
@@ -89,6 +102,64 @@ Last updated: 2026-11-29
   handled with `/adddefib`, `/dropdefib`, `/pickupdefib`, `/removedefib`
   and the same four commands for the medbag. Getting one requires being on
   duty, and both are removed when going off duty.
+- **"Get defibrillator" / "Store defibrillator"** and the medbag pair are
+  ox_target options on the vehicle, the same shape as the stretcher's. The
+  commands are kept: the options are the discoverable route, the commands are
+  what gets a medic out of trouble when the rig is on the other side of the map.
+  Take and Store are mutually exclusive, so only one of each pair is ever on the
+  vehicle; Store is offered for a *carried* unit only, since one lying on the
+  ground elsewhere is not the ambulance's to stow (pick it up first, or
+  `/removedefib` to bin it where it lies).
+- The vehicles are `data/gear.lua`, **not** `data/vehicles.lua`. That file is
+  stretcher loading geometry, so its two models mean "has room for a stretcher"
+  rather than "is a medical unit" -- reusing it would have left the fly-cars
+  unable to produce either piece of gear, which is backwards, since they get
+  there first and never carry a stretcher. `data/gear.lua` is one plain model
+  list per piece of gear: `ambulance`, `emsnspeedo`, `emsroamer` (nacho_ems
+  Roamer) and `bfdsuv` (LSFD Granger). The fire apparatus and `lguard` are not
+  in it; add them to one list or both if they should carry gear.
+- **`[E]` prompt, for putting it down only.** Carrying either piece shows
+  "[E] Drop <name>". Dropping is the one action with nothing to aim at -- you are
+  wearing the thing -- so it gets a key. `client/gear.lua` owns the text and the
+  key for both, because both can be carried at once and there is one key between
+  them: the item taken out most recently is the one the key drops, and the prompt
+  names it. It is a `lib.addKeybind` rather than a control poll -- E is busy on
+  this server (sky_phone answers payphones on it) so the binding shows up in
+  FiveM's Key Bindings and can be moved. Suppressed in a vehicle and while down.
+- **Picking one back up is an ox_target option on the prop**, since once it is on
+  the floor there is something to aim at. `addModel` matches every `lifepak15`
+  (and every `xm_prop_x17_bag_med_01a`, which is a base-game prop already present
+  in the world), so `canInteract` checks the targeted entity is *this* medic's
+  dropped one. Two things fall out of that for free: another medic's defib is not
+  yours to pick up, which is how the commands behaved since `prop` is a
+  file-local, and the one on your own back offers nothing while you carry it.
+- **Neither file had an `onResourceStop`**, which `client/stretcher.lua` has had
+  all along. Restarting the resource while a defib or bag was out left the object
+  in the world permanently: the state came back as `"none"`, the medic pulled a
+  fresh one, and the orphan stayed where it was with nothing holding a handle to
+  it. For the medbag it also stranded the trash-carry walk clipset on the medic
+  with no way to clear it. Both clean up now.
+- **Every refusal was silent.** `/adddefib` and `/addmedbag` off duty were a bare
+  `return` -- no prop, no error, no reason, indistinguishable from the command not
+  existing, which is how they came to be reported as broken. Both notify now
+  (`must_be_on_duty`), and none of the eight commands was registered as a
+  `chat:addSuggestion`, so none of them appeared in the chat autocomplete. All
+  eight are now.
+- The medbag still gates nothing -- it is a carried prop with a walk clipset and
+  no mechanical effect, the stash having gone with the inventory. Treating a
+  patient asks only for duty and 10 m. If it should be required, the place to
+  gate is `ambulance_job:useOnNearby` in `server/treatment.lua`.
+
+### Locales
+
+- **`locales/sv.json` was deleted**; this server is English only and no `locale`
+  convar is set, so ox_lib was defaulting to `en` regardless. The file had also
+  drifted: seven keys in it (`pickup_defib`, `pick_up_medbag`, `open_medbag`,
+  `medbag_stash_label` and others) were left over from the inventory version and
+  matched nothing in `en.json`. `fxmanifest.lua` globs `locales/*.json`, so
+  nothing there needed changing. `ox_lib`, `ox_target` and `ox_doorlock` still
+  ship their own `sv.json`; those are upstream files kept unmodified and are left
+  alone.
 
 ### Stretchers
 
@@ -162,6 +233,22 @@ Last updated: 2026-11-29
 
 ## Fixes and hardening
 
+- **A player on duty in both jobs got two blips.** `group.management` is in
+  `policeGroups` and in `ambulanceGroups`, and `/policeduty` and `/emsduty` are
+  independent, so one player can be an on-duty officer and an on-duty medic at
+  the same time -- which put them in both position snapshots. Every observer
+  then drew one blip from each. The two server threads tick independently, so
+  the pair disagreed about where the player was and whether they were in a
+  vehicle: on foot the blips sat close enough to pass for one, but driving, a
+  stale foot blip trailed the car blip by up to `interval` seconds of travel.
+  Both snapshots are now drawn together and anyone in both of them is drawn
+  once, as an officer, so such a player has a single blue blip.
+- **Both resources drew both snapshots.** `police_job` and `ambulance_job` each
+  handle the other's blip event so that cross-visibility works whichever of the
+  two the observer is on duty with. For an observer on duty in both, both
+  resources drew, doubling every officer and medic blip on their map.
+  `ambulance_job` now stands down while `police_job` is running and the
+  observer is on police duty, which is exactly when `police_job` draws.
 - **Only heavy single hits were recorded.** `updateBodyDamage` opened with a gate
   on *standing* health, run through a scaling curve, that returned unless the
   player was already below roughly 87% of their maximum. A punch, a single
@@ -216,6 +303,74 @@ Problems present in the original code, fixed here:
   on players who were not downed.
 - **Hospital treatment** accepted any ped index and any target. The index
   is now validated and the target must be downed.
+- **Bleeding did nothing to a player's health.** The damage applied every
+  three seconds was `math.floor(bleeding/2)`, which discarded the remainder
+  instead of carrying it: almost every single wound in `data/weapons.lua` is
+  under 2.0 severity (a pistol round is 1.0, a knife 1.5, a bottle 0.4), so
+  one wound floored to exactly 0 damage — no health loss, no notification and
+  no bleed out — on every tick, forever. The fraction is now carried between
+  ticks, and the rate is `death.bleedDamage` (0.5 HP per 3s per point of
+  severity, the rate the original arithmetic intended at 2.0 and above).
+- **Bleeding out was gated on the same rounding.** The bleed-out branch also
+  required that tick to round up to a whole point of damage, so a knocked-down
+  player with a light bleed never reached `eliminated`. The timer
+  (`death.bleedOutTime`) is now all that decides it.
+- **`client/modules` was loaded twice.** `client_scripts { "client/**" }` is
+  recursive, so `modules/death.lua` and `modules/peds.lua` ran as ordinary
+  client scripts *and* through the `lib.load` calls they are listed in
+  `files{}` for (`lib.load` does not cache). Two `gameEventTriggered` handlers
+  recorded every hit as two injuries at double severity, two
+  `ambulance_job:revivePlayer` handlers resurrected the ped twice, and
+  `death.lua`'s `alreadyEliminated` guard could not stop a double death event
+  because each copy had its own. Narrowed to `client/*.lua`.
+- **Lowered stretchers were invisible to `GetNearestStretcher`.** It hashed
+  `"lower"..model`; every other place in the resource, and the models in
+  `stream/`, use `"lowered"..model`.
+- **`hasStretcher` precedence.** `not A and not B or C` parses as
+  `(not A and not B) or C`, so a missing ambulance or a missing stretcher on
+  its own fell through to `AttachEntityToEntity` on a nonexistent entity.
+- **Checking vitals** read `timeSinceDeath` without a fallback (the defib
+  option beside it has one), so it threw on the subtraction before that key
+  had synced.
+- **`isNearHospitalPed`** used `?.` to allow for a missing entry and then
+  indexed it anyway on the next line.
+- **Self-inflicted damage was read back as a fresh wound.** `ApplyDamageToPed`
+  raises `CEventNetworkEntityDamage` like any other damage, and
+  `client/modules/death.lua` answers that by calling `updateBodyDamage`.
+  `HasPedBeenDamagedByWeapon`'s flags and `GetPedLastDamageBone` are both
+  sticky — nothing here calls `ClearPedLastWeaponDamage`; the
+  `ClearEntityLastDamageEntity` beside it clears a different field — so every
+  bleed tick re-matched the weapon behind the original wound and recorded it
+  again, compounding `bleeding` every three seconds off a single gunshot. It
+  stayed hidden only because the floored damage was 0 and the tick applied
+  nothing. Damage this resource applies to its own player is now marked for a
+  200 ms window (`applySelfDamage`) and ignored by `updateBodyDamage`, which
+  keeps clear of the engine damage state the same handler reads
+  `GetPedCauseOfDeath` and `GetPedSourceOfDeath` out of.
+- **The suffocation row in the injury menu** was given a treatment arg, but
+  `server/treatment.lua` has no entry for `suffocating` — it is cleared by
+  performing CPR — so selecting it fired an event the server silently dropped.
+  The row is informational now; its description already reads "Treatment: cpr".
+- **`placePedOnStretcher` trusted the client's target id**, unlike every
+  sibling event in that file. It also has to be a number: the client compares
+  the state bag value against `cache.serverId`, so a string would never match
+  and the patient would not attach.
+- `locales/sv.json` was missing the 16 keys the standalone duty, callsign,
+  defibrillator, medbag and stretcher additions introduced, so a Swedish server
+  showed raw key names for them. Moot now: the file has been deleted (see
+  "Locales" below).
+
+Performance:
+
+- The death loop ran at `Wait(0)`, re-applying flags that persist once set and
+  re-checking two timers that tick in whole seconds. Now `Wait(100)`.
+- `getLastDamagingWeapon` is left as it is: it calls
+  `HasPedBeenDamagedByWeapon` once per entry in `data/weapons.lua` per damage
+  type, which is ~750 native calls per damage event, and there is no native
+  that inverts the lookup. The weapon hash carried in the
+  `CEventNetworkEntityDamage` args would avoid it, but that argument layout is
+  not documented and getting it wrong would silently stop all injury
+  recording.
 
 Extra checks added:
 
