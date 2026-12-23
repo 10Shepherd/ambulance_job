@@ -19,25 +19,28 @@ function Treatment.burndressing(target)
     local state = Player(target).state
     local injuries = state.injuries
     if not injuries then
-        return false, {
-            title = locale("burndressing_error_title"),
-            description = locale("burndressing_error_no_injuries"),
-            type = "error"
-        }
+        return false,
+            {
+                title = locale('burndressing_error_title'),
+                description = locale('burndressing_error_no_injuries'),
+                type = 'error',
+            }
     end
 
     local limbName = check(injuries)
     if not limbName then
-        return false, {
-            title = locale("burndressing_error_title"),
-            description = locale("burndressing_error_no_burnable"),
-            type = "error"
-        }
+        return false,
+            {
+                title = locale('burndressing_error_title'),
+                description = locale('burndressing_error_no_burnable'),
+                type = 'error',
+            }
     end
 
-    return injuries, {
-        title = locale("burndressing_success_title"),
-        description = locale("burndressing_success_used", limbName),
-        type = "success"
-    }
+    return injuries,
+        {
+            title = locale('burndressing_success_title'),
+            description = locale('burndressing_success_used', limbName),
+            type = 'success',
+        }
 end

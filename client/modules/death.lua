@@ -1,5 +1,5 @@
 -- taken from ND_Core under GPL-3.0 License: https://github.com/ND-Framework/ND_Core/blob/main/client/peds.lua
-local data_config = require("data.config")
+local data_config = require('data.config')
 local alreadyEliminated = false
 
 -- The damage types GTA reports for a vehicle collision. See
@@ -15,32 +15,42 @@ local crashDamageWeapons = {
 --- a car hits someone on foot, and that still has to injure them here.
 ---@param weapon number? the damage type hash from getLastDamagingWeapon
 local function isHandledByCrashSystem(weapon)
-    if not data_config.ignoreVehicleCrashInjuries then return false end
-    if not weapon or not crashDamageWeapons[weapon] then return false end
+    if not data_config.ignoreVehicleCrashInjuries then
+        return false
+    end
+    if not weapon or not crashDamageWeapons[weapon] then
+        return false
+    end
     return cache.vehicle and true or false
 end
 
 local function PlayerEliminated(deathCause, killerServerId, killerClientId)
-    if alreadyEliminated then return end
+    if alreadyEliminated then
+        return
+    end
     alreadyEliminated = true
     local info = {
         deathCause = deathCause,
         killerServerId = killerServerId,
         killerClientId = killerClientId,
         damagedBones = getBodyDamage() or {},
-        timestamp = GetCloudTimeAsInt()
+        timestamp = GetCloudTimeAsInt(),
     }
-    TriggerEvent("ambulance_job:playerEliminated", info)
-    TriggerServerEvent("ambulance_job:playerEliminated", info)
+    TriggerEvent('ambulance_job:playerEliminated', info)
+    TriggerServerEvent('ambulance_job:playerEliminated', info)
     Wait(1000)
     alreadyEliminated = false
 end
 
-AddEventHandler("gameEventTriggered", function(name, args)
-	if name ~= "CEventNetworkEntityDamage" then return end
+AddEventHandler('gameEventTriggered', function(name, args)
+    if name ~= 'CEventNetworkEntityDamage' then
+        return
+    end
 
-	local victim = args[1]
-	if not IsPedAPlayer(victim) or NetworkGetPlayerIndexFromPed(victim) ~= cache.playerId then return end
+    local victim = args[1]
+    if not IsPedAPlayer(victim) or NetworkGetPlayerIndexFromPed(victim) ~= cache.playerId then
+        return
+    end
 
     local hit, bone = GetPedLastDamageBone(victim)
     if hit then
@@ -52,8 +62,10 @@ AddEventHandler("gameEventTriggered", function(name, args)
             updateBodyDamage(bone, damageWeapon)
         end
     end
-    
-    if not IsPedDeadOrDying(victim, true) or GetEntityHealth(victim) > 100 then return end
+
+    if not IsPedDeadOrDying(victim, true) or GetEntityHealth(victim) > 100 then
+        return
+    end
 
     local killerEntity, deathCause = GetPedSourceOfDeath(cache.ped), GetPedCauseOfDeath(cache.ped)
     local killerClientId = NetworkGetPlayerIndexFromPed(killerEntity)
@@ -64,19 +76,23 @@ AddEventHandler("gameEventTriggered", function(name, args)
 end)
 
 local firstSpawn = true
-if GetResourceState("spawnmanager"):find("start") then
+if GetResourceState('spawnmanager'):find('start') then
     exports.spawnmanager:setAutoSpawnCallback(function()
-        if not firstSpawn then return end
+        if not firstSpawn then
+            return
+        end
         firstSpawn = false
         exports.spawnmanager:spawnPlayer()
         exports.spawnmanager:setAutoSpawn(false)
     end)
 end
 
-RegisterNetEvent("ambulance_job:revivePlayer", function()
-    if source == "" then return end
+RegisterNetEvent('ambulance_job:revivePlayer', function()
+    if source == '' then
+        return
+    end
     local oldPed = cache.ped
-    local veh = GetVehiclePedIsIn(oldPed)
+    local veh = GetVehiclePedIsIn(oldPed, false)
     local seat = cache.seat
     local coords = GetEntityCoords(oldPed)
     local armor = GetPedArmour(oldPed)

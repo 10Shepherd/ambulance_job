@@ -8,5 +8,5 @@ return { -- these weapons will knockout the player instead of injuring them like
     `weapon_wrench`,
     `weapon_poolcue`,
     `weapon_candycane`,
-    `weapon_snowball`
+    `weapon_snowball`,
 }

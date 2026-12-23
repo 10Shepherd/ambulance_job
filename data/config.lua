@@ -1,17 +1,17 @@
 return {
     -- ACE groups that count as EMS
     ambulanceGroups = {
-        "group.saems",
-        "group.saemsc",
-        "group.saemshc",
-        "group.management",
+        'group.saems',
+        'group.saemsc',
+        'group.saemshc',
+        'group.management',
     },
 
     -- command to toggle duty from anywhere
-    dutyCommand = "emsduty",
+    dutyCommand = 'emsduty',
 
     -- ACE groups allowed to use /revive
-    reviveCommandGroups = { "group.admin" },
+    reviveCommandGroups = { 'group.admin' },
 
     -- seconds between ACE group re-checks
     permissionRefreshInterval = 30,
@@ -37,5 +37,5 @@ return {
     -- bullet registered nothing and only a car crash took enough health in one hit to get
     -- through. Raise it to let light scratches go unrecorded again -- 13 is roughly where
     -- the old gate sat.
-    minHealthLossForInjury = 0
+    minHealthLossForInjury = 0,
 }

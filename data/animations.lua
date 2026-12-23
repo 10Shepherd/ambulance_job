@@ -10,8 +10,8 @@ return {
     --     vehicle = {"random@crash_rescue@car_death@van", "loop"}
     -- },
     {
-        knocked = {"anim@scripted@data_leak@fix_bil_ig2_chopper_crawl@prototype@", "injured_idle_ped"},
-        eliminated = {"misssolomon_5@end", "dead_black_ops"},
-        vehicle = {"random@crash_rescue@car_death@van", "loop"}
-    }
+        knocked = { 'anim@scripted@data_leak@fix_bil_ig2_chopper_crawl@prototype@', 'injured_idle_ped' },
+        eliminated = { 'misssolomon_5@end', 'dead_black_ops' },
+        vehicle = { 'random@crash_rescue@car_death@van', 'loop' },
+    },
 }

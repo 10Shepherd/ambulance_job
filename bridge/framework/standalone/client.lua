@@ -1,15 +1,19 @@
 local bridge = {}
-local peds = lib.load("client.modules.peds")
+local peds = lib.load('client.modules.peds')
 
 function bridge.getDeathModule()
-    lib.load("client.modules.death")
+    lib.load('client.modules.death')
 end
 
 -- groups: array of ACE group strings, checked against the synced ambulanceGroups state bag
 function bridge.hasGroup(groups)
-    if not groups then return false end
+    if not groups then
+        return false
+    end
     local groupState = LocalPlayer.state.ambulanceGroups
-    if not groupState then return false end
+    if not groupState then
+        return false
+    end
     for i = 1, #groups do
         if groupState[groups[i]] then
             return true

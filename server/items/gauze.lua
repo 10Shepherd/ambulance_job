@@ -17,35 +17,39 @@ end
 
 function Treatment.gauze(target)
     if not target then
-        return false, {
-            title = locale("gauze_error_title"),
-            description = locale("gauze_error_no_player"),
-            type = "error"
-        }
+        return false,
+            {
+                title = locale('gauze_error_title'),
+                description = locale('gauze_error_no_player'),
+                type = 'error',
+            }
     end
 
     local state = Player(target).state
     local injuries = state.injuries
     if not injuries then
-        return false, {
-            title = locale("gauze_error_title"),
-            description = locale("gauze_error_no_injuries"),
-            type = "error"
-        }
+        return false,
+            {
+                title = locale('gauze_error_title'),
+                description = locale('gauze_error_no_injuries'),
+                type = 'error',
+            }
     end
 
     local limbName = check(injuries)
     if not limbName then
-        return false, {
-            title = locale("gauze_error_title"),
-            description = locale("gauze_error_no_wounds"),
-            type = "error"
-        }
+        return false,
+            {
+                title = locale('gauze_error_title'),
+                description = locale('gauze_error_no_wounds'),
+                type = 'error',
+            }
     end
 
-    return injuries, {
-        title = locale("gauze_success_title"),
-        description = locale("gauze_success_used", limbName),
-        type = "success"
-    }
+    return injuries,
+        {
+            title = locale('gauze_success_title'),
+            description = locale('gauze_success_used', limbName),
+            type = 'success',
+        }
 end
